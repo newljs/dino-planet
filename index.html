@@ -12,7 +12,10 @@
 <script defer src="actors.js"></script>
 <script defer src="soundtrack.js"></script>
 <script defer src="battle.js"></script>
+<script defer src="arcade.js"></script>
 <script defer src="app.js"></script>
+<script defer src="arcade-ui.js"></script>
+<script defer src="gamepad.js"></script>
 </head>
 <body>
 <header><div class="head">
@@ -20,6 +23,7 @@
 <nav aria-label="主菜单">
 <button data-go="home"><i data-icon="book"></i>恐龙图鉴</button>
 <button data-go="battle"><i data-icon="swords"></i>恐龙对战</button>
+<button data-go="arcade"><i data-icon="pad"></i>街机对战</button>
 <button data-go="fav"><i data-icon="star"></i>我的收藏</button>
 </nav>
 <div class="tools"><button id="sound" data-go="sound"></button><button data-go="help" aria-label="玩法说明" title="玩法说明"><i data-icon="help"></i></button></div>
@@ -29,14 +33,17 @@
 <div class="heading"><i data-icon="rays"></i><h1>恐龙图鉴</h1><i data-icon="rays"></i></div>
 <div class="filters">
 <div id="eras" role="group" aria-label="按时期筛选"></div>
-<label class="search"><i data-icon="search"></i><input type="search" id="query" autocomplete="off" placeholder="搜索恐龙..." aria-label="搜索恐龙"></label>
+<label class="search"><i data-icon="search"></i><input type="search" id="query" autocomplete="off" placeholder="搜索名字、发现地或招式..." aria-label="搜索名字、发现地或招式"></label>
 </div>
+<div id="groups" role="group" aria-label="按类群筛选"></div>
 <p id="timeline" hidden></p>
 <div class="grid" id="cards"></div>
 </section>
 <section id="arena" hidden></section>
+<section id="arcade" hidden></section>
 </main>
 <aside id="bench" aria-label="对战阵容"></aside>
+<div id="padHints" aria-label="手柄按键"></div>
 <dialog id="popup" aria-labelledby="dialogTitle"></dialog>
 <div role="status" id="toast"></div>
 </body>

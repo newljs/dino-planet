@@ -1,5 +1,6 @@
 const $ = selector => document.querySelector(selector)
 const icons = {
+  pad:'<path d="M8 5h8q4 0 5 6l1 6q0 5-6-1H8q-6 6-6 1l1-6q1-6 5-6Z"/><path d="M6 10.5h4M8 8.5v4M15 11.5h.1M18 9h.1"/>',
   book:'<path d="M12 6C8 3 5 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 2v14"/>',
   swords:'<path d="M3 3l4 1 12 12-3 3L4 7zM14 20l6-6m-2 4 4 4M14.5 8 18 4l4-1-1 4-4 4M9 14l-4 3 2 2 4-3M4 14l6 6m-4-2-4 4"/>',
   star:'<path d="M11 3q1-2 2 0l2.4 5.1 5.6.8q2 .3.6 1.8l-4.1 4 1 5.6q.3 2-1.6 1L12 18.6l-5 2.7q-1.9 1-1.5-1l1-5.6-4.1-4Q1 9.2 3 8.9l5.6-.8Z"/>',
@@ -25,6 +26,8 @@ function icon(name) {
   return '<svg aria-hidden="true" class="icon '+name+'" viewBox="0 0 24 24" stroke-width="2.3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none">'+icons[name]+'</svg>'
 }
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
+const groups=['全部角色','恐龙','翼龙','海生爬行动物']
+let group=0
 const eras = ['全部','三叠纪','侏罗纪','白垩纪']
 const album = $('#album'), bench = $('#bench'), arena = $('#arena'), popup = $('#popup')
 let page='home', era=0, team=[], previous='home', lastY=0
@@ -88,19 +91,23 @@ function add(d,full=false) {
 }
 function renderCards() {
   const q=$('#query').value.trim().toLowerCase()
-  const visible=dinosaurs.filter(d=>(page!=='fav'||favorites.has(d.id))&&(!era||d.era===eras[era])&&
-    [d.name,d.latin,d.alias,d.region,d.period,d.food+'食性'].join(' ').toLowerCase().includes(q))
+  const visible=dinosaurs.filter(d=>(page!=='fav'||favorites.has(d.id))&&(!group||d.group===groups[group])&&(!era||d.era===eras[era])&&
+    [d.name,d.latin,d.alias,d.group,d.move,d.region,d.period,d.food+'食性'].join(' ').toLowerCase().includes(q))
+  $('#groups').innerHTML=groups.map((g,i)=>{
+    const count=dinosaurs.filter(d=>(!i||d.group===g)&&(!era||d.era===eras[era])&&(page!=='fav'||favorites.has(d.id))).length
+    return `<button data-go="group" data-id="${i}" aria-pressed="${group===i}">${g} <b>${count}</b></button>`
+  }).join('')+(q?`<span>找到 ${visible.length} 个角色</span>`:'')
   const empty=page==='fav'&&!favorites.size
   $('#cards').innerHTML=visible.map(d=>`
-    <article class="card${(d.id>=19&&d.id<=26||d.id>=36)?' compact':''}">
+    <article class="card${(d.id>=19&&d.id<=26||d.id>=36&&d.id<45)?' compact':''}">
       <button data-go="info" data-id="${d.id}" class="open" aria-label="查看${d.name}"><img src="${d.image}" alt="" ${d.id>11?'loading="lazy"':''}>
         <div class="caption"><h2>${d.name}</h2>${badges(d)}</div>
       </button>
       ${star(d)}${add(d)}
     </article>`).join('')||`
-    <div class="empty panel"><img src="assets/logo.svg" alt=""><h2>${empty?'还没有收藏恐龙哦':'没有找到匹配的恐龙'}</h2>
+    <div class="empty panel"><img src="assets/logo.svg" alt=""><h2>${empty?'还没有收藏角色哦':'没有找到匹配的角色'}</h2>
     <p>${empty?'点亮卡片上的小星星，就能在这里找到它。':'换个名字或时期再试试吧！'}</p>
-    <button class="button" data-go="${empty?'home':'reset'}">${empty?'去看恐龙':'重置筛选'}</button></div>`
+    <button class="button" data-go="${empty?'home':'reset'}">${empty?'去看图鉴':'重置筛选'}</button></div>`
 }
 function filters() {
   $('#eras').innerHTML=eras.map((e,i)=>`<button class="e${i}" data-go="era" data-id="${i}" aria-pressed="${era===i}">${i?'<b></b>':icon('grid')}${e}</button>`).join('')
@@ -111,11 +118,11 @@ function filters() {
 }
 $('#query').oninput=renderCards
 function chips() {
-  return team.map(id=>`<button data-go="add" data-id="${id}" class="chip" title="移出${dinosaurs[id].name}" aria-label="移出${dinosaurs[id].name}"><img src="${dinosaurs[id].image}" alt=""><span>${icon('close')}</span></button>`).join('')
+  return team.map(id=>`<button data-go="add" data-id="${id}" class="chip" title="移出${dinosaurs[id].name}" aria-label="移出${dinosaurs[id].name}"><img loading="lazy" src="${dinosaurs[id].image}" alt=""><span>${icon('close')}</span></button>`).join('')
 }
 function renderBench() {
   bench.innerHTML=`<button class="lineup" data-go="battle">${icon('swords')}<span>对战阵容</span><b>${team.length}</b></button>
-  <div class="slots">${chips()}${Array.from({length:Math.max(1,4-team.length)},()=>'<button class="slot" data-go="pick" aria-label="选择恐龙">'+icon('plus')+'</button>').join('')}</div>
+  <div class="slots">${chips()}${Array.from({length:Math.max(1,4-team.length)},()=>'<button class="slot" data-go="pick" aria-label="选择角色">'+icon('plus')+'</button>').join('')}</div>
   <button class="random" data-go="random" aria-label="随机选两只">${icon('shuffle')}<span>随机选择</span></button>
   <button class="button orange" data-go="start">${icon('play')}开始对战</button>`
   const slots=$('.slots')
@@ -145,7 +152,7 @@ popup.addEventListener('close',stopSpeech)
 window.addEventListener('pagehide',stopSpeech)
 function readCard(d) {
   if (speech) return stopSpeech()
-  const msg=new SpeechSynthesisUtterance(d.name+'，生活在'+d.period+'，体长约'+d.length+'米。'+d.fact)
+  const msg=new SpeechSynthesisUtterance(d.name+'，生活在'+d.period+(d.length==='-'?'。':'，'+(d.group==='翼龙'?'翼展':'体长')+'约'+d.length+'米。')+d.fact)
   msg.voice=localVoice
   msg.lang='zh-CN'
   msg.rate=.9
@@ -161,45 +168,59 @@ function readCard(d) {
 }
 function info(d) {
   dialog(`<div class="hero"><img src="${d.image}" alt="${d.name}">${star(d)}</div>
-    <div class="info"><h2 id="dialogTitle">${d.name} <small>${d.latin}</small></h2>
+    <div class="info"><h2 id="dialogTitle">${d.name} <small>${d.group} · ${d.latin}</small></h2>
     <div class="readRow">${badges(d)}<button id="listen" data-go="listen" data-id="${d.id}" ${localVoice?'':'hidden'}>${icon('sound')}听一听</button></div>
-    <div class="facts"><span>生活时期<b>${d.period}</b></span><span>体长约<b>${d.length} 米</b></span><span>化石发现地<b>${d.region}</b></span></div>
+    <div class="facts"><span>生活时期<b>${d.period}</b></span>${d.length==='-'&&d.year?`<span>命名年份<b>${d.year} 年</b></span>`:`<span>${d.group==='翼龙'?'翼展':'体长'}<b>${d.length==='-'?'待考':'约 '+d.length+' 米'}</b></span>`}<span>化石发现地<b>${d.region}</b></span></div>
     <p>${d.fact}</p>
     <div class="stats">${['力量','防御','速度'].map((s,i)=>{
       const n=[d.power,d.defense,d.speed][i]
       return `<div>${s} <strong>${n}</strong><div class="bar"><div style="width:${n}%"></div></div></div>`
     }).join('')}</div>
-    <small>对战属性为游戏设定 · 专属招式「${d.move}」</small>${add(d,true)}</div>`,'detail')
+    <small>对战属性为游戏设定 · 专属招式「${d.move}」</small>${add(d,true)}
+    <div class="padDetail">A 确认　B 返回　X 阵容　Y 收藏</div></div>`,'detail')
 }
 function help() {
+  if(page==='arcade') Arcade.pause()
   if(playback&&!paused){
     const active=playback
     pauseMatch(true)
     popup.addEventListener('close',()=>{if(playback===active)pauseMatch(false)},{once:true})
   }
   dialog(`<h2 id="dialogTitle">怎么玩？</h2>
-  <h3>认识恐龙</h3><p>这里有 ${dinosaurs.length} 种恐龙。按时期筛选，或者搜索中文名、英文名和发现地。点卡片看知识，点星星收藏。</p>
+  <h3>街机对战</h3>
+  <p>人机对战和本地双人均为三局两胜。双方各选 3 名角色，按顺序每局换人。选中本队已有的角色可交换顺序。平局由原选手重赛。</p>
+  <p>单人闯关只选一名角色，击败 30 个不同对手就能成为总冠军。每关恢复体力，失败可以重试。使用同一浏览器、角色和难度可继续闯关。</p>
+  <p>每局限时 3 分钟，先将对方体力降到 0 就获胜，时间到则比较剩余体力。靠近对方再出招，跳起可以躲避，格挡能减少伤害。金色能量条充满后可以发动专属技。</p>
+  <p>手柄左右移动，A 跳跃，RT 格挡，X 轻击，Y 重击，B 专属技，菜单键暂停。双人时第二支手柄控制 2P。键盘 1P 用 A / D、W、S 和 J / K / L，2P 用方向键和 1 / 2 / 3。</p>
+  <h3>Xbox 手柄 · 图鉴和自动对战</h3>
+  <p>按手柄按键唤醒，十字键或左摇杆移动，A 确认，B 返回，视图键打开或关闭帮助。用右摇杆滚动说明和战报。</p>
+  <p>在图鉴和阵容页，LB / RB 切换页面，LT / RT 快速翻行。选中卡片后，X 加入或移出阵容，Y 收藏或取消收藏。选好至少两只，按菜单键（☰）开赛。</p>
+  <p>比赛自动进行。菜单键暂停或继续，X 切换速度，Y 跳到下一场或查看最终结果，B 返回阵容。</p>
+  <h3>认识恐龙</h3><p>这里有 ${dinosaurs.length} 个角色。翼龙和海生爬行动物各有自己的分类。按时期、类群筛选，或者搜索中文名、英文名和发现地。点卡片看知识，点星星收藏。</p>
   <h3>选择选手</h3><p>点卡片的 ＋ 加入阵容，选两只或更多就能开赛。点头像可以移出选手，也可以随机选择两只。</p>
   <h3>谁会夺冠？</h3><p>两只直接对决，多只随机配对，单场胜者晋级。首轮可能有选手直接晋级。每场双方都有 100 点体力，先耗尽的一方下场休息。</p>
   <p>力量影响招式威力，防御能减少体力损失，速度提升先手和强击机会。运气也很重要哦！</p>
-  <small>插画是艺术想象，体长为估计值，部分食性仍有争议。跨年代比赛与数值均为游戏设定。</small>
-  <div class="sources">资料参考　<a href="https://www.nhm.ac.uk/discover/dino-directory.html" target="_blank" rel="noopener noreferrer">伦敦自然史博物馆</a> · <a href="https://group.sstm.org.cn/article/46575926/32" target="_blank" rel="noopener noreferrer">上海科技馆</a></div>`,'helpPanel')
+  <small>插画是艺术想象，体长和翼展为估计值，部分食性仍有争议。跨年代比赛与数值均为游戏设定。</small>
+  <div class="sources">资料参考　<a href="https://www.nhm.ac.uk/discover/dino-directory.html" target="_blank" rel="noopener noreferrer">伦敦自然史博物馆</a> · <a href="https://group.sstm.org.cn/article/46575926/32" target="_blank" rel="noopener noreferrer">上海科技馆</a> · <a href="https://zenodo.org/records/11473313" target="_blank" rel="noopener noreferrer">World Dinosaur Dataset（Rodriguez、Casanovas，CC BY 4.0，节选修订）</a> · <a href="https://zh.wikipedia.org/wiki/恐龙列表" target="_blank" rel="noopener noreferrer">维基百科贡献者（CC BY-SA 4.0，分类资料整理）</a></div>`,'helpPanel')
 }
 function navigate(dest,returning=false) {
+  if (page==='arcade') Arcade.leave()
   popup.close()
   stopMatch()
   if (dest==='battle' && page!=='battle') {
-    previous=page
-    lastY=scrollY
+    previous=page==='arcade'?'home':page
+    lastY=page==='arcade'?0:scrollY
   }
   page=dest
-  album.hidden=bench.hidden=page==='battle'
-  arena.hidden=!album.hidden
+  album.hidden=bench.hidden=page==='battle'||page==='arcade'
+  arena.hidden=page!=='battle'
+  $('#arcade').hidden=page!=='arcade'
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===dest?'page':'false'))
-  if (page==='battle') lobby()
+  if (page==='arcade') Arcade.enter()
+  else if (page==='battle') lobby()
   else {
     if (!returning) {
-      era=0
+      group=era=0
       $('#query').value=''
     }
     $('h1').textContent=dest==='fav'?'我的收藏':'恐龙图鉴'
@@ -211,9 +232,9 @@ function navigate(dest,returning=false) {
 function lobby() {
   arena.innerHTML=`<div class="heading">${icon('rays')}<h1>恐龙对战</h1>${icon('rays')}</div>
     <div class="panel lobby"><h2>对战阵容 · ${team.length} 只</h2>
-    <p>${team.length<2?'选两只恐龙来一场对决，选更多就能参加淘汰赛！':team.length===2?'一对一对决，谁会获胜？':'随机抽签，两两对战，胜者晋级，共 '+(team.length-1)+' 场。'}</p>
-    <div class="roster">${team.map(id=>`<button data-go="add" data-id="${id}" aria-label="移出${dinosaurs[id].name}"><img src="${dinosaurs[id].image}" alt="">${dinosaurs[id].name}<span>${icon('close')}</span></button>`).join('')}
-    ${team.length===dinosaurs.length?'':'<button data-go="pick" class="pick">'+icon('plus')+'选择恐龙</button>'}</div>
+    <p>${team.length<2?'选两名选手来一场对决，选更多就能参加淘汰赛！':team.length===2?'一对一对决，谁会获胜？':'随机抽签，两两对战，胜者晋级，共 '+(team.length-1)+' 场。'}</p>
+    <div class="roster">${team.map(id=>`<button data-go="add" data-id="${id}" aria-label="移出${dinosaurs[id].name}"><img loading="lazy" src="${dinosaurs[id].image}" alt="">${dinosaurs[id].name}<span>${icon('close')}</span></button>`).join('')}
+    ${team.length===dinosaurs.length?'':'<button data-go="pick" class="pick">'+icon('plus')+'选择角色</button>'}</div>
     <div class="controls"><button data-go="random">${icon('shuffle')}随机选择</button>
     ${team.length===dinosaurs.length?'':'<button data-go="all">'+icon('grid')+'全员参赛</button>'}
     ${team.length?'<button data-go="clear">'+icon('trash')+'清空</button>':''}
@@ -226,7 +247,7 @@ valley.src='assets/valley.webp'
 function start(replay=false) {
   if (team.length<2) {
     if(page==='battle') navigate('home')
-    toast(team.length?'再选一只恐龙就可以开赛啦！':'点卡片上的 ＋ 选择至少两只恐龙')
+    toast(team.length?'再选一名选手就可以开赛啦！':document.body.classList.contains('pad')?'选中卡片，按 X 加入至少两名选手':'点卡片上的 ＋ 选择至少两名选手')
     return
   }
   if (!replay) matches=tournament(team.map(id=>dinosaurs[id]))
@@ -291,7 +312,7 @@ function showMatch() {
     life.forEach((bar,i)=>{
       if(Number(bar.getAttribute('aria-valuenow'))===hp[i])return
       bar.setAttribute('aria-valuenow',hp[i])
-      bar.firstChild.style.width=hp[i]+'%'
+      bar.style.setProperty('--hp',hp[i]+'%')
       bar.classList.toggle('danger',hp[i]<30)
       bar.parentElement.querySelector('b').textContent=hp[i]
     })
@@ -350,7 +371,7 @@ function result() {
   arena.innerHTML=`<div class="panel result">
   <div class="crown" aria-hidden="true">🏆</div><h1>${champion.name}夺冠！</h1>
   <img class="winner" alt="${champion.name}" src="${champion.image}">
-  <p>${team.length} 只恐龙 · ${matches.length} 场对决 · 冠军招式「${champion.move}」</p>
+  <p>${team.length} 名选手 · ${matches.length} 场对决 · 冠军招式「${champion.move}」</p>
   <div class="controls"><button data-go="battle">调整阵容</button><button data-go="replay">回放比赛</button>
   <button data-go="start" class="button orange">再来一局</button></div>
   <details><summary>查看每场战报</summary>${matches.map(({pair,turns,winner},i)=>`<div class="report"><small>第 ${i+1} 场 · ${turns.length} 回合</small><span>${pair[0].name} vs ${pair[1].name}</span><b>${winner.name} 胜</b></div>`).join('')}</details></div>`
@@ -375,7 +396,7 @@ function pick() {
       first.focus({preventScroll:true})
       first.scrollIntoView({block:'center',behavior:'smooth'})
       toast('点 ＋ 加入对战阵容')
-    } else toast('所有恐龙都已入选！')
+    } else toast('所有角色都已入选！')
   }
 }
 document.addEventListener('click',e=>{
@@ -384,10 +405,11 @@ document.addEventListener('click',e=>{
   const go=btn.dataset.go,id=+btn.dataset.id,d=dinosaurs[id]
   if(go!=='sound') tone(460,.08)
   switch(go) {
-    case 'home':case 'fav':case 'battle':navigate(go);break
+    case 'home':case 'fav':case 'battle':case 'arcade':navigate(go);break
     case 'sound':sound=!sound;save();updateSound();tone();syncSound();break
     case 'help':help();break
     case 'reset':navigate(page);break
+    case 'group':group=id;renderCards();break
     case 'era':era=id;filters();break
     case 'info':info(d);break
     case 'listen':readCard(d);break

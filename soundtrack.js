@@ -130,7 +130,17 @@ const DinoAudio=(()=>{
     }
     return {stop,play}
   }
-  return {track,render,rate}
+  function playEffect(ctx,kind) {
+    const samples=effect(kind)
+    const buffer=ctx.createBuffer(1,samples.length,rate)
+    buffer.copyToChannel(samples,0)
+    const src=ctx.createBufferSource(),gain=ctx.createGain()
+    src.buffer=buffer
+    gain.gain.value=.58
+    src.connect(gain).connect(ctx.destination)
+    src.start()
+  }
+  return {track,render,rate,playEffect}
 })()
 
 
