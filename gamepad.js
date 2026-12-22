@@ -8,7 +8,7 @@
     album:common+'|X 加入 / 移出|Y 收藏|LB/RB 切页|☰ 开赛|视图 帮助',
     lobby:common+'|LB/RB 切页|☰ 开赛|视图 帮助',
     arcade:common+'|X 选 1P|Y 选对手|LB/RB 切页|☰ 开赛',
-    overlay:common+'|☰ 继续',
+    overlay:'A 确认|☰ 继续',
     fight:'A 确认|B 阵容|X 倍速|Y 下一场|☰ 暂停 / 继续',
     result:common+'|右摇杆 滚动战报|☰ 再来一局'
   }
@@ -39,7 +39,7 @@
       page!=='battle'?'album':playback?'fight':view.matches('.result')?'result':'lobby'
     let guide=guides[mode]
     if (mode==='fight' && current===matches.length-1) guide=guide.replace('下一场','看结果')
-    if (mode==='overlay') guide=common+'|☰ '+view.querySelector('.button').textContent
+    if (mode==='overlay') guide='A 确认|☰ '+view.querySelector('.button').textContent
     if (mode==='arcade' && view.querySelector('.questPair')) guide=common+'|X 选角色|LB/RB 切页|☰ 闯关'
     hints.innerHTML=guide.split('|').map(s=>{
       const [key,...label]=s.split(' ')
@@ -132,8 +132,8 @@
     if (key==='view') return $('.tools [data-go="help"]').click()
     if (key==='b') {
       if (page==='arcade') {
-        if ($('.arcMatch')) $('.arcTop [data-arc="back"]').click()
-        else navigate('home')
+        // 对局画面（进行中、暂停、结算）B 键一律不返回，避免战斗出招时误触退出。
+        if (!$('.arcMatch')) navigate('home')
       } else if (page==='battle') {
         if (playback || $('.result')) navigate('battle')
         else pick()
@@ -175,6 +175,8 @@
   }
 
   function handle(key) {
+    // 对局画面（进行中、暂停、结算）B 键一律忽略，只留给战斗中的专属技。
+    if (key==='b' && page==='arcade' && $('.arcMatch')) return
     if (!active) {
       active=true
       document.body.classList.add('pad')

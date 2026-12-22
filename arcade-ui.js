@@ -8,8 +8,8 @@ function connectedPads() {
 const Arcade=(()=>{
   const root=$('#arcade'), levels=['简单','普通','挑战']
   const keys=[
-    {KeyA:'left',KeyD:'right',KeyW:'jump',KeyS:'guard',KeyJ:'light',KeyK:'heavy',KeyL:'special'},
-    {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',ArrowDown:'guard',
+    {KeyA:'left',KeyD:'right',KeyW:'jump',KeyS:'down',KeyJ:'light',KeyK:'heavy',KeyL:'special'},
+    {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',ArrowDown:'down',
       Digit1:'light',Digit2:'heavy',Digit3:'special',Numpad1:'light',Numpad2:'heavy',Numpad3:'special'}
   ]
   const {stages}=DinoArcade
@@ -21,7 +21,7 @@ const Arcade=(()=>{
   const held=new Set(),taps=new Set(),touches=new Map()
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const label=i=>i===0?'1P':mode==='duo'?'2P':'电脑'
-  const padGuide='左右移动　A 跳跃　RT 格挡　X 轻击　Y 重击　B 专属技'
+  const padGuide='摇杆 移动/下蹲/上跳/后拉格挡　X 轻击　Y 重击　B 专属技　LB 冲刺　A 跳　RT 格挡'
 
   function enter() {
     if (team.length) {
@@ -90,9 +90,11 @@ const Arcade=(()=>{
       </div>
       <div class="arcGuide">
         <div><b>手柄</b>${padGuide}</div>
-        <div><b>键盘</b>1P　A / D 移动　W 跳跃　S 格挡　J / K / L 轻击、重击、专属技</div>
-        ${mode!=='duo'?'':'<div><b>键盘</b>2P　← / → 移动　↑ 跳跃　↓ 格挡　1 / 2 / 3 轻击、重击、专属技</div>'}
-        <small>${challenge?'同一角色和难度可继续闯关。':'选择队内已有角色可交换出场顺序。'}　菜单键或 Esc 暂停</small>
+        <div><b>键盘</b>1P　A / D 移动　W 跳跃　S 蹲下　J / K / L 轻击、重击、专属技　（身后方向 = 格挡）</div>
+        ${mode!=='duo'?'':'<div><b>键盘</b>2P　← / → 移动　↑ 跳跃　↓ 蹲下　1 / 2 / 3 轻击、重击、专属技　（身后方向 = 格挡）</div>'}
+        <div><b>连招</b>↓→ + X / Y 冲击波　·　↓→ + B 强化冲击波　·　连按 X 三连击　·　蹲下 X / Y 下段攻击　·　蹲下 B 上挑　·　蹲下 LB / 双击前 滑铲</div>
+        <div><b>空中</b>X 轻击　·　Y 飞击　·　前推 + Y 翻滚　·　后拉 + Y 后空翻　·　冲刺中 X / Y 冲刺攻击</div>
+        <small>${challenge?'同一角色和难度可继续闯关。':'选择队内已有角色可交换出场顺序。'}　快速前推两次或 LB 冲刺　菜单键或 Esc 暂停</small>
       </div></div>`
   }
   const pageSize=12
@@ -147,7 +149,7 @@ const Arcade=(()=>{
         <strong class="arcCall"></strong>
         <div class="arcOverlay" hidden></div>
       </div>
-      <div class="arcTouch">${[['left','◀'],['right','▶'],['jump','跳'],['guard','防'],['light','轻'],['heavy','重'],['special','技']].map(([act,text])=>`<button data-hold="${act}">${text}</button>`).join('')}</div>
+      <div class="arcTouch">${[['left','◀'],['right','▶'],['down','蹲'],['jump','跳'],['guard','防'],['dash','冲'],['light','轻'],['heavy','重'],['special','技']].map(([act,text])=>`<button data-hold="${act}">${text}</button>`).join('')}</div>
       <div class="arcFoot"></div>
     </div>`
     window.scrollTo(0,0)
@@ -203,8 +205,9 @@ const Arcade=(()=>{
     const el=$('.arcOverlay')
     el.classList.toggle('ended',action!=='resume')
     el.hidden=false
+    const back=action==='resume'?'重新选角':'返回'
     el.innerHTML=`<div><h2>${title}</h2><p>${caption}</p>
-      <button data-arc="back">重新选角</button>
+      <button data-arc="back">${back}</button>
       <button class="button orange" data-arc="${action}">${button}</button></div>`
     $('.arcTop [data-arc="pause"]').disabled=true
     el.querySelector('.button').focus({preventScroll:true})
@@ -225,9 +228,9 @@ const Arcade=(()=>{
   }
   function showGuide() {
     const foot=$('.arcFoot')
-    const one=slots[0]!=null?'手柄 · '+padGuide:'1P　A / D 移动　W 跳跃　S 格挡　J / K / L 轻击、重击、专属技'
+    const one=slots[0]!=null?'手柄 · '+padGuide:'1P　A / D 移动　W 跳　S 蹲　J / K / L 轻击、重击、专属技'
     const two=mode!=='duo'||slots[1]!=null?'':'　·　2P　方向键 + 1 / 2 / 3'
-    const guide=one+two+'　·　菜单键 / Esc 暂停'
+    const guide=one+two+'　·　↓→+X/Y 冲击波　·　菜单键 / Esc 暂停'
     if (foot.textContent!==guide) foot.textContent=guide
   }
   function finish() {
@@ -273,6 +276,9 @@ const Arcade=(()=>{
     for (const code of [...held,...taps]) keys.forEach((map,i)=>{
       if (map[code]) inputs[i][map[code]]=true
     })
+    // 键盘同样以身后方向为格挡（与手柄摇杆后拉一致）
+    if (inputs[0].left) inputs[0].guard=true
+    if (inputs[1].right) inputs[1].guard=true
     for (const action of touches.values()) inputs[0][action]=true
     // 手柄固定分配给同一侧，掉线时暂停，避免另一名玩家突然换边。
     for (let i=0;i<(mode==='duo'?2:1);i++) {
@@ -291,10 +297,13 @@ const Arcade=(()=>{
       const on=n=>pad.buttons[n]?.pressed
       if (on(9)) {pause();return inputs}
       const input=inputs[i]
+      const back=i?pad.axes[0]>.32:pad.axes[0]<-.32
       input.left ||= on(14)||pad.axes[0]<-.32
       input.right ||= on(15)||pad.axes[0]>.32
       input.jump ||= on(0)||on(12)||pad.axes[1]<-.65
-      input.guard ||= on(7)||on(13)||pad.axes[1]>.65
+      input.down ||= on(13)||pad.axes[1]>.65
+      input.guard ||= on(7)||back
+      input.dash ||= on(4)
       input.light ||= on(2)
       input.heavy ||= on(3)
       input.special ||= on(1)

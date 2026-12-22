@@ -134,7 +134,7 @@ const DinoBattle=(()=>{
   }
   function draw(canvas,background,scene,time,reduced=false,frame=state(scene,time,reduced)){
     const c=canvas.getContext('2d')
-    const {poses,turn,round,t,dt,hp,dist,live,after=0}=frame
+    const {poses,turn,round,t,dt,hp,dist,live,after=0,projectiles=[]}=frame
     const {models,end,match}=scene
     const a=turn?.attacker,dir=a?-1:1
     const victor=live?frame.victor:scene.victor
@@ -386,28 +386,62 @@ const DinoBattle=(()=>{
     function sweep(p,m){
       const tail=p.kind==='tail',dash=p.kind==='dash'||p.kind==='ram'
       const u=ramp(p.contact,-.115,.214)
-      if(u<=0||u>=1||['roar','wave','stomp'].includes(p.kind))return
+      if(u<=0||u>=1||['roar','wave','stomp','surge'].includes(p.kind))return
       c.save()
-      c.translate(p.x,p.y+460-(m.quad?101:141)*m.size*scale)
+      c.translate(p.x,p.y+460-(m.quad?101:141)*m.size*scale+(p.crouch||0)*10)
       c.scale(p.dir,1)
       c.globalAlpha=sin(u*PI)**.65
       const x=m.reach*m.size*scale
-      if(dash){
+      if(p.kind==='slide'){
+        // 贴地滑铲：低处拉出的横向尘浪
+        c.translate(0,46)
+        for(let j=0;j<4;j++){
+          const yy=-j*7,len=58+j*18
+          streak(20+j*10,yy,-len,4+j*2,6-j,'#ffd66e')
+          streak(16+j*10,yy-4,-len*.8,1,2,'#fffbe0')
+        }
+        for(let j=0;j<5;j++){
+          const px=22+j*16
+          ellipse(px,6+sin(j*3+u*6)*3,10*(1-u*.4),5*(1-.3*u),j%2?'#ecc088':'#fff1c4')
+        }
+      }else if(p.kind==='rising'){
+        // 上挑：向上划起的弧光与升腾火花
+        for(let j=0;j<3;j++){
+          const rr=112-j*17
+          arc(0,16,rr,rr,j===1?'#fffef5':'#ffd15a',9*(1-.35*u),-PI*.98+u*.8,-PI*.36+u*.8)
+        }
+        for(let j=0;j<4;j++){
+          const a=-PI*.88+j*.28
+          const px=cos(a)*70,py=sin(a)*70+14
+          streak(px,py,cos(a)*26,sin(a)*54,4,j%2?'#fff6c4':'#ffc126')
+        }
+      }else if(p.kind==='roll'){
+        const radius=118
+        for(let j=0;j<3;j++){
+          const start=u*4.8+j*1.05
+          arc(0,0,radius-j*16,radius-j*16,j===1?'#fffef5':'#ffc126',9*(1-.35*u),start,start+1.2)
+        }
+        for(let j=0;j<5;j++){
+          const a=u*4.8+j*1.25
+          star(cos(a)*radius*.82,sin(a)*radius*.82,7*(1-.4*u),'#fff8c8',a,4)
+        }
+      }else if(dash){
+        const boost=p.name==='dashAttack'?1.4:1
         for(let i=-2;i<=2;i++){
           const y=i*23
-          streak(x+43-Math.abs(y)*.5,y,-70+Math.abs(y)*.4,y*.43,5,'#ffda54')
-          streak(x+39-Math.abs(y)*.5,y,-62+Math.abs(y)*.4,y*.43,2,'#fffde3')
+          streak(x+43-Math.abs(y)*.5,y,-70+Math.abs(y)*.4,y*.43,5*boost,'#ffda54')
+          streak(x+39-Math.abs(y)*.5,y,-62+Math.abs(y)*.4,y*.43,2*boost,'#fffde3')
         }
       }else{
         // Taper both ends of each swipe as it passes the contact point.
-        const radius=tail?214:139
+        const radius=tail?214:p.kind==='low'?112:p.kind==='fly'?152:139
         c.translate(tail?22:x-90,tail?5:-12)
         c.scale(1,tail?.31:.88)
-        for(let j=0;j<(tail?2:3);j++){
+        for(let j=0;j<(tail||p.kind==='low'?2:3);j++){
           const r=radius-j*19,head=-1.08+3.92*u-j*.17
           for(let k=0;k<12;k++){
             const angle=head-k*.17
-            const w=sin((k+.5)*PI/12)*(tail?20:10)
+            const w=sin((k+.5)*PI/12)*(tail?20:p.kind==='low'?7:10)
             arc(0,0,r,r,j===1?'#fffef5':'#ffc126',w,angle-.19,angle)
             if(j===0)arc(0,0,r+1,r+1,'#fff9ca',w*.42,angle-.19,angle)
           }
@@ -420,35 +454,98 @@ const DinoBattle=(()=>{
       if(dt<0||dt>=.67)return
       const target=poses[1-attacker],m=models[1-attacker]
       const u=dt/.67,dir=attacker?-1:1
+      const wave=hit.name==='shockwave'||hit.projectile
+      const crouched=!!hit.crouch
       const x=(hit.x??target.x)-dir*m.size*scale*(guard?m.reach-28:127)
-      const y=460+(hit.y??0)-(m.quad?108:143)*m.size*scale
+      const y=460+(hit.y??0)-(crouched?(m.quad?66:92):(m.quad?108:143))*m.size*scale
       const tint=guard?'#55e5ff':boost?'#ff7036':'#ffbb21'
-      const radius=guard?70:boost?109:77
+      const radius=(guard?70:boost?109:77)*(hit.name==='megaWave'?1.35:1)
       if(!reduced && u<.81){
-        c.save()
-        c.translate(x,y)
-        c.globalAlpha=1-ease(u,.12,.8)
-        const shock=ease(u,0,.51)
-        glow(0,0,radius*1.68,tint,.46)
-        if(u<.4){
-          const r=radius*(.51+ease(u,0,.19)*.53)*(1-ease(u,.17,.4))
-          star(0,0,r,tint,dir*u*1.3,10)
-          star(0,0,r*.75,'#fff9d7',-dir*u,8)
-          ellipse(0,0,.27*r,.27*r,'white')
-        }
-        arc(0,0,shock*radius*1.35,shock*radius*1.35,'#fffde1',max(.2,7*(1-shock)))
-        for(let j=0;j<15;j++){
-          const angle=j*2.4+.37
-          const r=radius*(.4+ease(u,0,.88)*(1.48+.44*sin(j*17)))
-          const dx=cos(angle),dy=sin(angle)
-          const px=dx*r,py=dy*r*.87+95*u*u
-          if(j%3===0)star(px,py,12*(1-u),'#fff8c4',u*7,4)
-          else{
-            const length=radius*(1-u)*.62
-            streak(px,py,-dx*length,-dy*length,4,j%2?tint:'white')
+        if(wave){
+          // 冲击波命中：贴地能量涟漪 + 冲起的浪柱与飞沫（取攻击者的强调色）
+          const owner=models[attacker],wc=guard?'#55e5ff':(owner.ah||'#63e7ff')
+          c.save()
+          c.translate(x,460+(hit.y??0))
+          c.globalAlpha=1-ease(u,.24,.88)
+          const ring=ease(u,0,.66)
+          glow(0,-6,radius*1.9,wc,.5)
+          for(let r=0;r<3;r++){
+            const k=ring-r*.14
+            if(k<=0)continue
+            arc(0,3,radius*(.45+k*2.1),radius*(.13+k*.52),r?wc:'#fffef0',12*(1-.55*u)*(1-r*.22),0,PI*2)
           }
+          const dome=radius*(.95+ease(u,0,.32)*.35)*(1-ease(u,.22,.7))
+          if(dome>1){
+            ellipse(0,-dome*.28,dome*.5,dome*.72,wc+'aa')
+            ellipse(0,-dome*.44,dome*.22,dome*.58,'#fffdf0dd')
+            arc(0,0,dome*.55,dome*.34,'#fffef0',5,-PI*1.05,-PI*.15)
+          }
+          for(let j=0;j<11;j++){
+            const a=-PI*(.08+.84*j/10)
+            const r=radius*(.5+ease(u,0,.84)*(1.35+.35*sin(j*3.3)))
+            const px=cos(a)*r,py=sin(a)*r*.78
+            if(j%3===0)star(px,py,10*(1-u),'#fff8c8',u*7+j,4)
+            else if(j%2)ellipse(px,py,7*(1-u),4.5*(1-u),wc)
+            else streak(px,py,-cos(a)*radius*(1-u)*.5,-sin(a)*radius*(1-u)*.4,3,'#fffef0')
+          }
+          c.restore()
+        } else if(crouched){
+          // 蹲下被命中：贴地圆环 + 向两侧扬起的尘土 + 低段火花
+          const cc=guard?'#55e5ff':'#ffd35e'
+          c.save()
+          c.translate(x,460+(hit.y??0))
+          c.globalAlpha=1-ease(u,.22,.84)
+          const spread=ease(u,0,.62)
+          glow(0,-10,radius*1.6,cc,.38)
+          arc(0,2,radius*(.5+spread*1.85),radius*(.15+spread*.46),cc,10*(1-.55*u),0,PI*2)
+          arc(0,1,radius*(.35+spread*1.25),radius*(.1+spread*.3),'#fffef0',5*(1-.5*u),PI,PI*2)
+          if(u<.45){
+            const r=radius*(.5+ease(u,0,.16)*.4)*(1-ease(u,.16,.45))
+            star(0,-radius*.22,r,cc,dir*u*1.5,8)
+            star(0,-radius*.22,r*.7,'#fff9d7',-dir*u,7)
+          }
+          for(let j=0;j<10;j++){
+            const side=j%2?1:-1,age=u-j*.018
+            if(age<=0)continue
+            const k=clamp(age/.7)
+            const px=side*radius*(.35+k*(1.55+.25*(j%3)))
+            const py=-sin(k*PI)*(14+(j%4)*9)-4-(j%2)*6
+            const s=(11-(j%3)*2)*(1-k*.7)
+            ellipse(px,py,s*1.3,s,j%3?'#ecc088':'#fff1c4')
+            ellipse(px-2,py-s*.45,s*.7,s*.45,'#fffdf0')
+          }
+          for(let j=0;j<6;j++){
+            const side=j%2?1:-1
+            const px=side*radius*(.35+spread*(1.1+.2*j))
+            streak(px,-6,side*radius*.45*(1-u),-10*(1-u),3,j%2?'#fff3b0':cc)
+          }
+          c.restore()
+        } else {
+          c.save()
+          c.translate(x,y)
+          c.globalAlpha=1-ease(u,.12,.8)
+          const shock=ease(u,0,.51)
+          glow(0,0,radius*1.68,tint,.46)
+          if(u<.4){
+            const r=radius*(.51+ease(u,0,.19)*.53)*(1-ease(u,.17,.4))
+            star(0,0,r,tint,dir*u*1.3,10)
+            star(0,0,r*.75,'#fff9d7',-dir*u,8)
+            ellipse(0,0,.27*r,.27*r,'white')
+          }
+          arc(0,0,shock*radius*1.35,shock*radius*1.35,'#fffde1',max(.2,7*(1-shock)))
+          for(let j=0;j<15;j++){
+            const angle=j*2.4+.37
+            const r=radius*(.4+ease(u,0,.88)*(1.48+.44*sin(j*17)))
+            const dx=cos(angle),dy=sin(angle)
+            const px=dx*r,py=dy*r*.87+95*u*u
+            if(j%3===0)star(px,py,12*(1-u),'#fff8c4',u*7,4)
+            else{
+              const length=radius*(1-u)*.62
+              streak(px,py,-dx*length,-dy*length,4,j%2?tint:'white')
+            }
+          }
+          c.restore()
         }
-        c.restore()
       }
       c.save()
       c.globalAlpha=1-ease(u,.63,1)
@@ -469,6 +566,32 @@ const DinoBattle=(()=>{
       c.restore()
     }
 
+    function surge(pr){
+      const m=models[pr.owner],tint=pr.big?(m.ah||m.accent):m.accent
+      const k=pr.big?1.55:1
+      const x=pr.x,y=452
+      if(reduced){ellipse(x,y-8,46*k,12*k,tint+'99');return}
+      const wob=sin(pr.age*.62)
+      c.save()
+      c.translate(x,y)
+      c.scale(pr.dir*k,k)
+      if(pr.big) glow(0,-10,120,'#fff3b5',.35)
+      glow(0,-8,88,tint,.4)
+      c.globalAlpha=.92
+      ellipse(0,8,66,12,'#fff3b477')
+      arc(0,-4,46+wob*7,40+wob*5,tint,10,PI*1.06,PI*1.94)
+      arc(0,-4,38+wob*7,32+wob*5,'#fffef0',5,PI*1.12,PI*1.9)
+      arc(-12,-2,27,27,tint+'cc',5,PI*1.08,PI*1.92)
+      for(let k=0;k<3;k++){
+        streak(-26-k*14,-8-k*9,-42-k*10,2,6-k,tint+'bb')
+        streak(-22-k*14,-11-k*9,-34-k*10,0,2,'#fffbe6')
+      }
+      for(let k=0;k<4;k++){
+        const angle=pr.age*.4+k*1.57
+        star(cos(angle)*32,-14+sin(angle)*22,4+2*sin(angle),'#fff7b5',angle)
+      }
+      c.restore()
+    }
     for(const [i,p] of poses.entries()){
       const m=models[i],width=m.size*scale*169
       const shade=c.createRadialGradient(p.x,0,0,p.x,0,width)
@@ -499,6 +622,7 @@ const DinoBattle=(()=>{
       if(p.guard)shield(p,m)
       if(p.kind&&!reduced)sweep(p,m)
     }
+    if(live) for(const pr of projectiles) surge(pr)
     if(live){
       for(const hit of frame.impacts)impact(hit)
     }else if(turn && dt>=0){

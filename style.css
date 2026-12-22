@@ -531,7 +531,7 @@ linear-gradient(#7cdafa,#b6eeff 23%,#e6fff1 48%,#c6f9aa 67%,#69c879)
 .arcTouch{display:none}
 @media(pointer:coarse){
   .arcTouch{display:flex;gap:7px;padding:12px 0 5px;touch-action:none;user-select:none}
-  .arcTouch button{background:#d8f0df;border-radius:50%;width:min(11vw,52px);aspect-ratio:1;touch-action:none}
+  .arcTouch button{background:#d8f0df;border-radius:50%;width:min(9.5vw,50px);aspect-ratio:1;touch-action:none}
   .arcTouch button:nth-last-child(-n+3){background:#ffdf92}
   .arcTouch button:active{background:#258657;color:#fff}
   .arcFoot{display:none}
@@ -580,7 +580,7 @@ linear-gradient(#7cdafa,#b6eeff 23%,#e6fff1 48%,#c6f9aa 67%,#69c879)
 @media(orientation:landscape) and (max-height:560px) and (pointer:coarse){
   .arcMatch{width:min(100%,(100dvh - 123px)*2)}
   .arcTouch{padding:6px 0;gap:4px}
-  .arcTouch button{width:min(12%,46px)}
+  .arcTouch button{width:min(10.2%,44px)}
 }
 @media(max-width:600px){
   #groups{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:15px}

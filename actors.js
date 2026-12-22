@@ -840,7 +840,7 @@ const DinoRig=(()=>{
   function paint(ctx,id,p){
     c=ctx;m=models[id]
     const {type,quad,size}=m
-    const {time,x,y,dir,run,phase,crouch,lift,tilt,swing,open,hit,blink,attack,spin,brace}=p
+    const {time,x,y,dir,run,phase,crouch,lift,tilt,swing,open,hit,blink,attack,spin,brace,roll=0}=p
     const wing=type==='bird',long=type==='long',low=type==='plate'||type==='armor'
     const cycle=time*(quad?3.3:4.1)/size+id*2.41+dir*.7
     const breath=sin(cycle), idle=(1-run)*(1-attack)*(1-brace)*(1-Math.min(hit,1))
@@ -852,7 +852,15 @@ const DinoRig=(()=>{
     const tailSwing=sin(cycle-1.15)+.42*run*sin(phase-.7)+tilt+.42*lift-.4*attack
     const tailBase=8*sin(cycle-.35)+run*5*sin(phase)
     const flap=.49+.13*sin(cycle)+.26*run*sin(phase)+Math.min(1,jump/60)*.34*sin(time*16)
-    at(x,460+y,0,dir*size,size)
+    if(roll){
+      // 空中翻滚：绕身体重心整体旋转
+      const pivot=88
+      c.save()
+      c.translate(x,460+y-pivot*size)
+      c.rotate(roll)
+      c.scale(dir*size,size)
+      c.translate(0,pivot)
+    }else at(x,460+y,0,dir*size,size)
     c.lineJoin='round';c.lineCap='round'
     const profile=Math.abs(yaw)
     c.scale(yaw<0?-1:1,1)
